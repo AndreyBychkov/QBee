@@ -4,6 +4,10 @@ import sympy as sp
 from qbee import *
 from qbee.polynomialization import eq_list_to_eq_system
 
+def inv(gen):
+    """Laurent inverse of a ring generator: inv(x) == x**(-1)."""
+    (monom,) = gen.monoms()
+    return gen.ring({tuple(-e for e in monom): 1})
 
 def test_handmade_negative_laurent():
     x = functions("x")
@@ -29,9 +33,9 @@ def test_solarwind_quad_only():
     R, v1, v2, v3 = sp.ring("v1, v2, v3", coef_field)
     c, *_ = coef_field.gens
     # vt = vx * vinv - c * vx
-    v1t = (v1 + v2) * v1 ** (-1) - c * (v1 + v2)
-    v2t = (v1 + v2 + v3) * v2 ** (-1) + c * (v1 + v2 + v3)
-    v3t = (v2 + v3) * v3 ** (-1) + c * (v2 + v3)
+    v1t = (v1 + v2) * inv(v1) - c * (v1 + v2)
+    v2t = (v1 + v2 + v3) * inv(v2) + c * (v1 + v2 + v3)
+    v3t = (v2 + v3) * inv(v3) + c * (v2 + v3)
 
     quadr_system = quadratize([v1t, v2t, v3t])
     if quadr_system:
