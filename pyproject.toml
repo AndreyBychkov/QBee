@@ -7,37 +7,34 @@ license = "MIT"
 readme = "README.md"
 
 [tool.poetry.dependencies]
-python = "^3.8"
-matplotlib = "^3.6.2"
-sympy = "^1.5.0"
+python = ">=3.9"
+sympy = ">=1.5"
+numpy = ">=1"
+scipy = ">=1"
 pandas = ">=1"
-numpy = "^1"
-scipy = "^1"
-tqdm = "^4"
-memory_profiler = "*"
 pyarrow = ">=10"
-ordered-set = "*"
-pygal = "^3.0.0"
+tqdm = ">=4"
+ordered-set = ">=4"
 
 
 [tool.poetry.group.dev.dependencies]
+matplotlib = ">=3.6"
 networkx = "*"
 pyvis = "*"
 
 [tool.poetry.group.test.dependencies]
 pytest = "*"
-pytest-benchmark = "^4.0.0"
-pygal = "*"
+pytest-benchmark = {version = ">=4", extras = ["histogram"]}
 
 
 [tool.poetry.group.docs]
 optional = true
 
 [tool.poetry.group.docs.dependencies]
-sphinx = "6.2.1"
+sphinx = ">=6.2"
 sphinx-rtd-theme = "*"
 sphinx-math-dollar = "*"
-sphinx_toolbox = "3.4.0"
+sphinx_toolbox = ">=3.4"
 
 [build-system]
 requires = ["poetry-core"]
