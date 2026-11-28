@@ -1,8 +1,14 @@
 import os
+import subprocess
+import sys
 
 
 def top_priority():
-    """ Set the priority of the process to above-normal."""
+    """Change the scheduling priority of the process.
+
+    Note: on POSIX this *lowers* the priority (nice 19), so tests do not
+    hog the machine; on Windows it raises it to realtime.
+    """
 
     if os.name == 'posix':
         os.nice(19)
@@ -15,11 +21,12 @@ def top_priority():
 
 
 def platform_python():
-    return "python3" if os.name == "posix" else "python"
+    # Use the interpreter running this script (e.g. the Poetry venv)
+    return sys.executable
 
 
 def benchmark_everything(save_results=True, make_histogram=True, sort_by="name", min_rounds=10, workers=1):
-    query = [f"{platform_python()} -m pytest -v",
+    query = [platform_python(), "-m", "pytest", "-v",
              "--benchmark-only",
              "--benchmark-group-by=param:ord",
              "--benchmark-warmup=on",
@@ -30,18 +37,19 @@ def benchmark_everything(save_results=True, make_histogram=True, sort_by="name",
     if make_histogram:
         query.append("--benchmark-histogram")
 
-    os.system(" ".join(query))
+    return subprocess.call(query)
 
 
 def run_tests():
     top_priority()
-    os.system(f'{platform_python()} -m pytest -v -m "not benchmark and not experimental and not expensive"')
+    return subprocess.call([platform_python(), "-m", "pytest", "-v",
+                            "-m", "not benchmark and not experimental and not expensive"])
 
 
 def run_benchmarks():
     top_priority()
-    benchmark_everything()
+    return benchmark_everything()
 
 
 if __name__ == '__main__':
-    run_tests()
+    sys.exit(run_tests())

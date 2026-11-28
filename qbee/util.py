@@ -318,6 +318,11 @@ def apply_quadratization(polynomials: List[PolyElement], quadratization: List[Tu
 
 
 def monom2PolyElem(monom: tuple, gens):
+    if gens and isinstance(gens[0], PolyElement):
+        # Build the monomial directly: since SymPy 1.14, PolyElement.__pow__
+        # rejects negative exponents, which Laurent monomials need.
+        ring = gens[0].ring
+        return ring({tuple(monom): ring.domain.one})
     return sp.prod([gen ** e for gen, e in zip(gens, monom)])
 
 
