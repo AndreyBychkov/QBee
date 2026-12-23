@@ -8,6 +8,7 @@ import numpy as np
 import sympy as sp
 from sympy.polys.rings import PolyElement
 from typing import Set, Collection
+from numbers import Real
 from ordered_set import OrderedSet
 from functools import partial
 from time import time
@@ -24,7 +25,8 @@ def polynomialize_and_quadratize(system: EquationSystem | list[(sp.Symbol, sp.Ex
                                  polynomialization_upper_bound=10, calc_upper_bound=True,
                                  generation_strategy=default_generation, scoring: Scoring = default_scoring,
                                  pruning_functions: Collection["Pruning"] | None = None,
-                                 new_vars_name="w_", start_new_vars_with=0) -> QuadratizationResult | None:
+                                 new_vars_name="w_", start_new_vars_with=0,
+                                 bound_for_return: Real | None = None) -> QuadratizationResult | None:
     """
     Polynomialize and then quadratize a system of ODEs with the continuous right-hand side.
 
@@ -43,6 +45,9 @@ def polynomialize_and_quadratize(system: EquationSystem | list[(sp.Symbol, sp.Ex
      Check functions starting with `pruning_by` to see examples.
     :param new_vars_name: base name for new variables. For example, new_var_name='z' => z0, z1, z2, ...
     :param start_new_vars_with: initial index for new variables. Example: start_new_vars_with=3 => w_3, w_4, ...
+    :param bound_for_return: None searches for an optimum; otherwise return the first quadratization
+     introducing at most this many variables, including those introduced by polynomialization.
+     Use math.inf to return the first quadratization.
     :return: a container of a quadratized system and new variables introduced or None if there is nothing found
 
     Example:
@@ -87,17 +92,23 @@ def polynomialize_and_quadratize(system: EquationSystem | list[(sp.Symbol, sp.Ex
         >>> print(res is None)
         True
     """
+    _validate_bound_for_return(bound_for_return)
     if input_der_orders is None:
         input_der_orders = dict()
     poly_system = polynomialize(system, polynomialization_upper_bound,
                                 new_vars_name=new_vars_name, start_new_vars_with=start_new_vars_with)
+    if bound_for_return is not None:
+        bound_for_return -= len(poly_system.introduced_variables)
+        if bound_for_return < 0:
+            return None
     quad_result = quadratize(poly_system, input_free=input_free, input_der_orders=input_der_orders,
                              conditions=conditions,
                              calc_upper_bound=calc_upper_bound,
                              generation_strategy=generation_strategy, scoring=scoring,
                              pruning_functions=pruning_functions,
                              new_vars_name=new_vars_name,
-                             start_new_vars_with=start_new_vars_with + len(poly_system) - len(system))
+                             start_new_vars_with=start_new_vars_with + len(poly_system) - len(system),
+                             bound_for_return=bound_for_return)
     if quad_result:
         quad_result.polynomialization = poly_system
     return quad_result
@@ -111,7 +122,8 @@ def quadratize(poly_system: list[PolyElement] | list[(sp.Symbol, sp.Expr)] | Equ
                generation_strategy=default_generation,
                scoring: Scoring = default_scoring,
                pruning_functions: Collection["Pruning"] | None = None,
-               new_vars_name='w', start_new_vars_with=0) -> QuadratizationResult | None:
+               new_vars_name='w', start_new_vars_with=0,
+               bound_for_return: Real | None = None) -> QuadratizationResult | None:
     """
     Quadratize a system of ODEs with the polynomial right-hand side.
 
@@ -130,6 +142,8 @@ def quadratize(poly_system: list[PolyElement] | list[(sp.Symbol, sp.Expr)] | Equ
      Check functions starting with `pruning_by` to see examples.
     :param new_vars_name: base name for new variables. For example, new_var_name='z' => z0, z1, z2, ...
     :param start_new_vars_with: initial index for new variables. Example: start_new_vars_with=3 => w_3, w_4, ...
+    :param bound_for_return: None searches for an optimum; otherwise return the first quadratization
+     introducing at most this many variables. Use math.inf for the first quadratization.
     :return: a container of a quadratized system and new variables introduced or None if there is nothing found
 
     Example:
@@ -143,6 +157,7 @@ def quadratize(poly_system: list[PolyElement] | list[(sp.Symbol, sp.Expr)] | Equ
         x2' = u*w0
         w0' = 2*u*w0 + 2*w0
     """
+    _validate_bound_for_return(bound_for_return)
     if pruning_functions is None:
         pruning_functions = default_pruning_rules
 
@@ -181,7 +196,8 @@ def quadratize(poly_system: list[PolyElement] | list[(sp.Symbol, sp.Expr)] | Equ
                              scoring=scoring,
                              pruning_functions=[pruning_by_best_nvars, *pruning_functions],
                              new_vars_name=new_vars_name,
-                             start_new_vars_with=start_new_vars_with)
+                             start_new_vars_with=start_new_vars_with,
+                             bound_for_return=bound_for_return)
     if result:
         result.exclude_variables(all_inputs)
     return result
@@ -194,7 +210,8 @@ def quadratize_poly(polynomials: list[PolyElement],
                     scoring: Scoring = default_scoring,
                     pruning_functions: Collection["Pruning"] | None = None,
                     new_vars_name='w',
-                    start_new_vars_with=0) -> QuadratizationResult | None:
+                    start_new_vars_with=0,
+                    bound_for_return: Real | None = None) -> QuadratizationResult | None:
     """
     Quadratize a system of ODEs with the polynomial right-hand side.
 
@@ -211,6 +228,9 @@ def quadratize_poly(polynomials: list[PolyElement],
      Check functions starting with `pruning_by` to see examples.
     :param new_vars_name: base name for new variables. For example, new_var_name='z' => z0, z1, z2, ...
     :param start_new_vars_with: initial index for new variables. Example: start_new_vars_with=3 => w_3, w_4, ...
+    :param bound_for_return: None searches for an optimum; otherwise return the first quadratization
+     introducing at most this many variables. Use math.inf for the first quadratization.
+     If enabled, the preliminary upper-bound search can also return a qualifying quadratization.
     :return: a container of a quadratized system and new variables introduced or None if there is nothing found
 
     Example:
@@ -227,6 +247,7 @@ def quadratize_poly(polynomials: list[PolyElement],
         w0' = w0**2 + w0*w1
         w1' = w0*w1 + 2*w1**2
     """
+    _validate_bound_for_return(bound_for_return)
     signal.signal(signal.SIGINT, signal_handler_quad)
 
     if pruning_functions is None:
@@ -239,15 +260,25 @@ def quadratize_poly(polynomials: list[PolyElement],
         pruning_functions.append(partial(pruning_by_vars_number, nvars=bound))
 
     algo = BranchAndBound(system, conditions, generation_strategy, scoring,
-                          (pruning_by_best_nvars,) + tuple(pruning_functions))
-    if calc_upper_bound:
-        algo.domination_upper_bound()
-    algo_res = algo.quadratize()
+                          (pruning_by_best_nvars,) + tuple(pruning_functions),
+                          bound_for_return=bound_for_return)
+    preliminary_result = algo.domination_upper_bound() if calc_upper_bound else None
+    if (bound_for_return is not None and preliminary_result is not None
+            and preliminary_result.system is not None
+            and preliminary_result.num_introduced_vars <= bound_for_return):
+        algo_res = preliminary_result
+    else:
+        algo_res = algo.quadratize()
     if algo_res.system is not None:
         quad_eqs, eq_vars, quad_vars = apply_quadratization(polynomials, algo_res.system.introduced_vars,
                                                             new_vars_name, start_new_vars_with)
         return QuadratizationResult(quad_eqs, eq_vars, quad_vars, algo_res)
     return None
+
+
+def _validate_bound_for_return(bound):
+    if bound is not None and (not isinstance(bound, Real) or bound != bound or bound < 0):
+        raise ValueError("bound_for_return must be None or a nonnegative real number")
 
 
 def _quadratization_theoretical_upper_bound(system: "PolynomialSystem", generation_strategy):
@@ -442,14 +473,17 @@ class Algorithm:
                  system_conditions: Collection[SystemCondition] | None = None,
                  generation=default_generation,
                  scoring: Scoring = default_scoring,
-                 pruning_funcs: Collection[Pruning] | None = None):
+                 pruning_funcs: Collection[Pruning] | None = None,
+                 bound_for_return: Real | None = None):
         self._system = poly_system
         self._generation = generation
         self._scoring = scoring
         self._pruning_funs = list(pruning_funcs) if pruning_funcs is not None else [lambda a, b, *_: False]
         self._sys_cond = list(system_conditions) if system_conditions else [lambda v: True]
         self._nodes_traversed = 0
-        self._quadratizations_found = 0
+        self.bound_for_return = bound_for_return
+        # used to retain quadratizations above the bound in the preliminary search
+        self._retain_above_bound = False
         self.preliminary_upper_bound = math.inf
 
         if len(list(poly_system.vars)[0]) > 1:
@@ -539,13 +573,16 @@ class BranchAndBound(Algorithm):
         system = self._system.copy()
         algo = BranchAndBound(system, self._sys_cond, self._generation, self._scoring,
                               [partial(pruning_by_domination, dominators=self.dominating_monomials),
-                               *self._pruning_funs])
+                               *self._pruning_funs],
+                              bound_for_return=self.bound_for_return)
+        algo._retain_above_bound = True
         res = algo.quadratize()
         upper_bound = res.num_introduced_vars
         if upper_bound != math.inf:
             self.preliminary_upper_bound = upper_bound + 1
         else:
             print("No upper bound was found")
+        return res
 
     def quadratize(self) -> AlgorithmResult:
         nvars, opt_system, traversed = self._bnb_step(self._system, self.preliminary_upper_bound)
@@ -560,9 +597,13 @@ class BranchAndBound(Algorithm):
         # The order of these blocks is important: pruning rules assume that
         # the input partial result is not a quadratization
         if part_res.is_quadratized() and all(cond(part_res) for cond in self._sys_cond):
-            if part_res.new_vars_count() < best_nvars:   # the caller keeps only results below its best
-                self._quadratizations_found += 1
-            return part_res.new_vars_count(), part_res, 1
+            nvars = part_res.new_vars_count()
+            if self.bound_for_return is None or self._retain_above_bound or nvars <= self.bound_for_return:
+                return nvars, part_res, 1
+            return math.inf, None, 1
+        if (self.bound_for_return is not None and not self._retain_above_bound
+                and part_res.new_vars_count() >= self.bound_for_return):
+            return math.inf, None, 1
         if any(map(lambda f: f(self, part_res, best_nvars), self._pruning_funs)) or QUAD_ALGORITHM_INTERRUPTED:
             return math.inf, None, 1
 
@@ -574,6 +615,8 @@ class BranchAndBound(Algorithm):
             if nvars < min_nvars:
                 min_nvars = nvars
                 best_system = opt_system
+                if self.bound_for_return is not None and min_nvars <= self.bound_for_return:
+                    return min_nvars, best_system, traversed_total
         return min_nvars, best_system, traversed_total
 
     @logged(is_stop=False)
@@ -584,7 +627,6 @@ class BranchAndBound(Algorithm):
     @logged(is_stop=True)
     def _final_iter(self):
         self._nodes_traversed = 0
-        self._quadratizations_found = 0
 
         global QUAD_ALGORITHM_INTERRUPTED
         QUAD_ALGORITHM_INTERRUPTED = False
@@ -623,24 +665,6 @@ def pruning_by_nodes_without_quadratization_found(algo: Algorithm, _: Polynomial
     elif algo._nodes_traversed >= nodes_processed:
         return True
     return False
-
-
-def pruning_by_quadratizations_found(algo: Algorithm, _: PolynomialSystem, *args, quadratizations: int = 1):
-    """
-    Stops a search once the algorithm has found 'quadratizations' quadratizations (by default, the first one).
-    The result is the best of those found, not necessarily an optimal one.
-
-    Use it on systems where a search for an optimal quadratization does not finish in reasonable time, but a
-    quadratization of any order is useful. With calc_upper_bound=False the result is the first quadratization found.
-    With calc_upper_bound=True (the default) the preliminary upper-bound search stops at its first quadratization, and
-    the main search stops at its first one within that bound: often smaller, but slower.
-
-    Example:
-        >>> from functools import partial
-        >>> res = quadratize(system, pruning_functions=[pruning_by_quadratizations_found, *default_pruning_rules])
-        >>> pruning = partial(pruning_by_quadratizations_found, quadratizations=5)  # the best of the first five
-    """
-    return algo._quadratizations_found >= quadratizations
 
 
 def pruning_by_elapsed_time(algo: Algorithm, system: PolynomialSystem, *args, start_t, max_t):

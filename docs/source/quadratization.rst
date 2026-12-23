@@ -63,6 +63,19 @@ $$
 The dimension $l$ of vector $\mathbf{w}$ is called **order of quadratization**.
 A quadratization of the smallest possible order is called an **optimal quadratization**.
 
+By default, QBee searches for an optimal quadratization. To stop earlier, pass
+``bound_for_return`` to ``quadratize`` or ``polynomialize_and_quadratize``:
+
+* ``None`` (the default) searches for an optimum.
+* ``math.inf`` returns the first quadratization found.
+* A nonnegative number returns the first quadratization introducing at most that many variables,
+  or ``None`` if none is found. In ``polynomialize_and_quadratize``, this count includes variables
+  introduced during polynomialization.
+
+When ``calc_upper_bound=True``, a qualifying quadratization found during the preliminary
+upper-bound search is returned immediately. Other conditions and pruning rules still apply,
+and a bounded result is not necessarily optimal.
+
 In the example above $\mathbf{w} = [x^4],\ l = 1,\ \text{and}\ \mathbf{q}_1 = [w_0 x],\ \mathbf{q}_2 = [4w_0^2]$.
 Since we introduced only one variable, the resulting quadratization is optimal.
 

@@ -1,4 +1,5 @@
 import pytest
+import math
 from qbee import *
 from examples import *
 from functools import partial
@@ -35,8 +36,7 @@ def test_x_plus_1(benchmark, ord):
 
 
 def _first_quadratization(system):
-    return quadratize(system, input_free=True, calc_upper_bound=False,
-                      pruning_functions=[pruning_by_quadratizations_found, *default_pruning_rules])
+    return quadratize(system, input_free=True, calc_upper_bound=False, bound_for_return=math.inf)
 
 
 @pytest.mark.benchmark
