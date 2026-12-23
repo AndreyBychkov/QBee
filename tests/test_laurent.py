@@ -4,6 +4,10 @@ import sympy as sp
 from qbee import *
 from qbee.polynomialization import eq_list_to_eq_system
 
+def inv(gen):
+    """Laurent inverse of a ring generator: inv(x) == x**(-1)."""
+    (monom,) = gen.monoms()
+    return gen.ring({tuple(-e for e in monom): 1})
 
 def test_handmade_negative_laurent():
     x = functions("x")

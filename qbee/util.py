@@ -125,7 +125,7 @@ def logged(method, is_stop=False):
         if QBEE_CONFIG.logging_enabled:
             global __log_records
             if is_stop:
-                df = pd.DataFrame(__log_records, columns=['from', 'to']).applymap(str)
+                df = pd.DataFrame(__log_records, columns=['from', 'to']).astype(str)
                 df.to_feather(QBEE_CONFIG.logging_file)
                 __log_records = list()
             else:
@@ -318,14 +318,9 @@ def apply_quadratization(polynomials: List[PolyElement], quadratization: List[Tu
 
 
 def monom2PolyElem(monom: tuple, gens):
-    """
-    The monomial prod(gen ** e) of `gens` with exponents `monom`, which may be negative (Laurent monomials).
-
-    `gens` are sympy expressions or the generators of a polynomial ring, in the ring's order. In a ring the term is
-    built from its exponent tuple: sympy's PolyElement ** does not take negative exponents (sympy 1.14).
-    """
-    gens = tuple(gens)
-    if gens and isinstance(gens[0], PolyElement) and gens == tuple(gens[0].ring.gens) and len(monom) == len(gens):
+    if gens and isinstance(gens[0], PolyElement):
+        # Build the monomial directly: since SymPy 1.14, PolyElement.__pow__
+        # rejects negative exponents, which Laurent monomials need.
         ring = gens[0].ring
         return ring({tuple(monom): ring.domain.one})
     return sp.prod([gen ** e for gen, e in zip(gens, monom)])
